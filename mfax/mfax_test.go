@@ -92,6 +92,7 @@ type verifyRenderer struct{ last mfax.VerifyView }
 
 func (r *verifyRenderer) RenderVerify(w http.ResponseWriter, req *http.Request, v mfax.VerifyView) {
 	r.last = v
+	w.Header().Set("Cache-Control", "no-store")
 }
 func (r *verifyRenderer) RenderSetup(w http.ResponseWriter, req *http.Request, v mfax.SetupView) {}
 
@@ -349,6 +350,9 @@ func TestVerifyRejectsBadCode(t *testing.T) {
 
 	if vrec.Code != http.StatusUnauthorized {
 		t.Fatalf("code %d, want 401", vrec.Code)
+	}
+	if got := vrec.Result().Header.Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q : le rendu doit pouvoir poser des en-têtes", got)
 	}
 	if rend.last.Error == "" {
 		t.Error("attendu un message d'erreur")

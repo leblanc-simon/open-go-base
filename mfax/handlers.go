@@ -11,7 +11,9 @@ import (
 // Renderer rend les pages dont mfax a besoin. Le projet l'implémente avec son
 // moteur de templates.
 type Renderer interface {
-	// RenderVerify affiche la saisie du code TOTP (étape 2 du login).
+	// RenderVerify affiche la saisie du code TOTP (étape 2 du login). Après un
+	// code faux (view.Code non vide), la réponse part en 401 à la première
+	// écriture : le rendu peut poser des en-têtes et n'a pas à écrire le statut.
 	RenderVerify(w http.ResponseWriter, r *http.Request, view VerifyView)
 	// RenderSetup affiche la page de configuration TOTP (secret + QR).
 	RenderSetup(w http.ResponseWriter, r *http.Request, view SetupView)
@@ -126,8 +128,11 @@ func (s *Service) VerifyPOST(w http.ResponseWriter, r *http.Request) {
 		if useRecovery {
 			failure = CodeInvalidRecoveryCode
 		}
-		w.WriteHeader(http.StatusUnauthorized)
-		s.renderer.RenderVerify(w, r, VerifyView{Next: next, Recovery: s.recovery != nil, Code: failure, Error: DefaultMessage(failure)})
+		// Le 401 ne part qu'à la première écriture : le rendu peut encore poser
+		// des en-têtes (Cache-Control…).
+		uw := &unauthorizedWriter{ResponseWriter: w}
+		s.renderer.RenderVerify(uw, r, VerifyView{Next: next, Recovery: s.recovery != nil, Code: failure, Error: DefaultMessage(failure)})
+		uw.commit()
 		return
 	}
 
