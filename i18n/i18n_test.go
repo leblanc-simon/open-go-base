@@ -143,6 +143,40 @@ func TestAcceptLanguageDetection(t *testing.T) {
 	}
 }
 
+// La langue par défaut ne doit pas l'emporter sur une préférence régionale du
+// navigateur (en-GB servi en français quand le défaut est fr).
+func TestAcceptLanguageBeatsDefault(t *testing.T) {
+	b, err := NewFS(fstest.MapFS{
+		"en.yaml": {Data: []byte(enYAML)},
+		"fr.yaml": {Data: []byte(frYAML)},
+	}, ".", "fr")
+	if err != nil {
+		t.Fatalf("NewFS: %v", err)
+	}
+	cases := []struct{ force, accept, hello, base string }{
+		{"", "en-GB,en;q=0.9", "Hello", "en"},
+		{"", "en-GB", "Hello", "en"},
+		{"", "de,en-US;q=0.8", "Hello", "en"},
+		{"", "fr-CH,en;q=0.5", "Bonjour", "fr"},
+		{"", "de", "Bonjour", "fr"},
+		{"", "", "Bonjour", "fr"},
+		{"en-GB", "fr", "Hello", "en"},
+		{"fr", "en-GB", "Bonjour", "fr"},
+		// Langue forcée indisponible ou invalide : le navigateur décide.
+		{"de", "en-GB", "Hello", "en"},
+		{"!!!", "en-GB", "Hello", "en"},
+	}
+	for _, c := range cases {
+		loc := b.Localizer(c.force, c.accept)
+		if got := loc.T("hello"); got != c.hello {
+			t.Errorf("Localizer(%q, %q): T(hello) = %q, want %q", c.force, c.accept, got, c.hello)
+		}
+		if base, _ := loc.Lang().Base(); base.String() != c.base {
+			t.Errorf("Localizer(%q, %q): Lang() = %v, want %s", c.force, c.accept, loc.Lang(), c.base)
+		}
+	}
+}
+
 func TestFallbackToDefault(t *testing.T) {
 	b := newBundle(t)
 	loc := b.Localizer("", "de-DE,de;q=0.9") // non disponible -> repli en

@@ -101,27 +101,35 @@ func (b *Bundle) Languages() []language.Tag {
 }
 
 // Localizer construit un localizer pour une requête. force (ex. "fr") l'emporte
-// s'il est non vide ; sinon acceptLanguage (valeur brute de l'en-tête
-// Accept-Language) est utilisé ; la langue par défaut est toujours le dernier
-// repli.
+// s'il est non vide et disponible ; sinon acceptLanguage (valeur brute de
+// l'en-tête Accept-Language) est utilisé ; la langue par défaut ne sert que si
+// aucune préférence ne correspond à une langue disponible.
 func (b *Bundle) Localizer(force, acceptLanguage string) *Localizer {
-	langs := make([]string, 0, 3)
-	if force != "" {
-		langs = append(langs, force)
-	}
-	if acceptLanguage != "" {
-		langs = append(langs, acceptLanguage)
-	}
-	langs = append(langs, b.defaultLang.String())
+	tag, idx := b.resolve(force, acceptLanguage)
 
-	// Détermine la langue résolue pour l'exposer via Lang().
-	prefs, _, _ := language.ParseAcceptLanguage(strings.Join(langs, ","))
-	tag, _, _ := b.matcher.Match(prefs...)
-
+	// Seule la langue résolue est transmise : placée parmi les préférences du
+	// navigateur, la langue par défaut (correspondance exacte) l'emporterait
+	// sur une préférence régionale (en-GB pour en).
 	return &Localizer{
-		loc:  goi18n.NewLocalizer(b.bundle, langs...),
+		loc:  goi18n.NewLocalizer(b.bundle, b.languages[idx].String()),
 		lang: tag,
 	}
+}
+
+// resolve choisit la langue disponible : force, puis acceptLanguage, puis la
+// langue par défaut. Renvoie la langue et son indice dans b.languages.
+func (b *Bundle) resolve(force, acceptLanguage string) (language.Tag, int) {
+	for _, accept := range []string{force, acceptLanguage} {
+		prefs, _, err := language.ParseAcceptLanguage(accept)
+		if err != nil || len(prefs) == 0 {
+			continue
+		}
+		if tag, idx, conf := b.matcher.Match(prefs...); conf != language.No {
+			return tag, idx
+		}
+	}
+	tag, idx, _ := b.matcher.Match()
+	return tag, idx
 }
 
 // FromRequest construit un Localizer pour r : le paramètre de requête QueryParam
