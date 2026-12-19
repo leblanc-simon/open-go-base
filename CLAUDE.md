@@ -62,7 +62,7 @@ Correctif v1.4.2 (demandé par lotor) : `--help` annonce les défauts prérempli
 projet avant `Load` à la place de l'étiquette `env-default` (`appconf/help.go`, texte de
 `cleanenv.GetDescription` corrigé, même parcours de la structure que cleanenv).
 
-Correctifs postérieurs à v1.4.4 : `i18n.Localizer` résout d'abord la langue
+Correctifs v1.4.5 : `i18n.Localizer` résout d'abord la langue
 (forçage, puis Accept-Language, puis défaut) ; la langue par défaut ne l'emporte plus sur
 `en-GB`. `mfax.VerifyPOST` n'envoie le 401 d'un code faux qu'à la première écriture du rendu
 (`mfax/status.go`), qui peut donc poser des en-têtes ; un rendu inchangé répond toujours 401.
